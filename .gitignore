@@ -1,0 +1,40 @@
+# Melos
+.melos_tool/
+pubspec_overrides.yaml
+
+# Dart/Flutter
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+*.g.dart.bak
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# macOS
+.DS_Store
+
+# Android
+**/android/.gradle/
+**/android/local.properties
+**/android/gradle-wrapper.jar
+**/android/gradlew
+**/android/gradlew.bat
+**/android/captures/
+**/android/gradlew.bat
+
+# iOS
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Flutter.podspec
+**/ios/*.xcworkspace/xcuserdata/
+
+# Coverage
+coverage/

@@ -1,0 +1,20 @@
+name: jk_camera_scan_plus_platform_interface
+description: "A common platform interface for the jk_camera_scan_plus plugin."
+version: 0.0.1
+homepage: https://github.com/jk/jk_camera_scan_plus
+repository: https://github.com/jk/jk_camera_scan_plus
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+  flutter: '>=3.22.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  plugin_platform_interface: ^2.1.7
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  pigeon: ^27.1.0

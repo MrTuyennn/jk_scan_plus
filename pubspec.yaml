@@ -1,0 +1,9 @@
+name: jk_camera_scan_plus_workspace
+publish_to: none
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dev_dependencies:
+  melos: ^6.3.0
+  pigeon: ^27.1.0

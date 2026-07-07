@@ -1,0 +1,31 @@
+name: jk_camera_scan_plus
+description: "Live camera QR/barcode scanning and gallery image decoding, backed by native CameraX+MLKit (Android) and AVFoundation+Vision (iOS)."
+version: 0.0.1
+homepage: https://github.com/jk/jk_camera_scan_plus
+repository: https://github.com/jk/jk_camera_scan_plus
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+  flutter: '>=3.22.0'
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        default_package: jk_camera_scan_plus_android
+      ios:
+        default_package: jk_camera_scan_plus_ios
+
+dependencies:
+  flutter:
+    sdk: flutter
+  jk_camera_scan_plus_platform_interface: ^0.0.1
+  jk_camera_scan_plus_android: ^0.0.1
+  jk_camera_scan_plus_ios: ^0.0.1
+  image_picker: ^1.1.2
+  permission_handler: ^11.3.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
