@@ -17,6 +17,7 @@ final class ScanOverlayLayer: CALayer {
 
   private static let frameSizeRatio: CGFloat = 0.7
   private static let frameCornerRadius: CGFloat = 16
+  private static let cornerMarkLength: CGFloat = 20
   private static let scanLineDuration: CFTimeInterval = 1.8
   private static let focusMoveDuration: CFTimeInterval = 0.15
   private static let focusReturnDuration: CFTimeInterval = 0.4
@@ -66,6 +67,8 @@ final class ScanOverlayLayer: CALayer {
     frameLayer.fillColor = UIColor.clear.cgColor
     frameLayer.strokeColor = UIColor.white.cgColor
     frameLayer.lineWidth = 3
+    frameLayer.lineCap = .round
+    frameLayer.lineJoin = .round
     addSublayer(frameLayer)
 
     scanLineLayer.colors = [
@@ -107,9 +110,49 @@ final class ScanOverlayLayer: CALayer {
     scanLineLayer.opacity = isScanLineHidden ? 0 : 1
   }
 
+  /// Four short corner marks tracing [rect]'s corners, instead of a full
+  /// outline. The curved part of each mark follows the same corner radius
+  /// as [dimPath]'s hole, so the mark sits exactly on the visible square's
+  /// edge rather than a sharp corner cutting across the rounded hole
+  /// underneath.
   private func framePath(for rect: CGRect) -> CGPath {
-    let radius = min(Self.frameCornerRadius, min(rect.width, rect.height) / 2)
-    return UIBezierPath(roundedRect: rect, cornerRadius: radius).cgPath
+    let r = min(Self.frameCornerRadius, min(rect.width, rect.height) / 2)
+    let armLength = min(max(min(rect.width, rect.height) / 2 - r, 0), Self.cornerMarkLength)
+    let path = UIBezierPath()
+
+    // Top-left
+    path.move(to: CGPoint(x: rect.minX, y: rect.minY + r + armLength))
+    path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + r))
+    path.addArc(
+      withCenter: CGPoint(x: rect.minX + r, y: rect.minY + r),
+      radius: r, startAngle: .pi, endAngle: 3 * .pi / 2, clockwise: true)
+    path.addLine(to: CGPoint(x: rect.minX + r + armLength, y: rect.minY))
+
+    // Top-right
+    path.move(to: CGPoint(x: rect.maxX - r - armLength, y: rect.minY))
+    path.addLine(to: CGPoint(x: rect.maxX - r, y: rect.minY))
+    path.addArc(
+      withCenter: CGPoint(x: rect.maxX - r, y: rect.minY + r),
+      radius: r, startAngle: 3 * .pi / 2, endAngle: 2 * .pi, clockwise: true)
+    path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + r + armLength))
+
+    // Bottom-right
+    path.move(to: CGPoint(x: rect.maxX, y: rect.maxY - r - armLength))
+    path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - r))
+    path.addArc(
+      withCenter: CGPoint(x: rect.maxX - r, y: rect.maxY - r),
+      radius: r, startAngle: 0, endAngle: .pi / 2, clockwise: true)
+    path.addLine(to: CGPoint(x: rect.maxX - r - armLength, y: rect.maxY))
+
+    // Bottom-left
+    path.move(to: CGPoint(x: rect.minX + r + armLength, y: rect.maxY))
+    path.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
+    path.addArc(
+      withCenter: CGPoint(x: rect.minX + r, y: rect.maxY - r),
+      radius: r, startAngle: .pi / 2, endAngle: .pi, clockwise: true)
+    path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - r - armLength))
+
+    return path.cgPath
   }
 
   private func dimPath(hole: CGRect) -> CGPath {
@@ -150,6 +193,15 @@ final class ScanOverlayLayer: CALayer {
   /// Animates the guide square to [rect] (in this layer's own coordinate
   /// space), then back to its default center position.
   func showFocusBox(_ rect: CGRect) {
+    // A degenerate/non-finite target would collapse the guide square/dim
+    // hole to a broken path -- reject it here rather than animate into it.
+    guard rect.width > 0, rect.height > 0,
+      rect.origin.x.isFinite, rect.origin.y.isFinite,
+      rect.width.isFinite, rect.height.isFinite
+    else {
+      return
+    }
+
     transitionGeneration += 1
     let generation = transitionGeneration
 

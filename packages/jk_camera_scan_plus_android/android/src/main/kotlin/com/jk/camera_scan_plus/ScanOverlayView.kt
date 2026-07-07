@@ -37,18 +37,22 @@ class ScanOverlayView(context: Context) : View(context) {
         private const val SCAN_LINE_DURATION_MS = 1800L
         private const val FOCUS_MOVE_DURATION_MS = 150L
         private const val FOCUS_RETURN_DURATION_MS = 400L
+        private const val CORNER_MARK_LENGTH_DP = 20f
     }
 
     private val density = resources.displayMetrics.density
+    private val cornerMarkLength = CORNER_MARK_LENGTH_DP * density
 
     private val dimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0x99000000.toInt()
         style = Paint.Style.FILL
     }
 
+    /** Draws only the 4 corner marks, not a full outline -- see [cornerMarksPath]. */
     private val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 3f * density
+        strokeCap = Paint.Cap.ROUND
         color = Color.WHITE
     }
 
@@ -146,6 +150,40 @@ class ScanOverlayView(context: Context) : View(context) {
         return min(frameCornerRadius, min(rect.width(), rect.height()) / 2f)
     }
 
+    /**
+     * Four short corner marks tracing [rect]'s corners, instead of a full
+     * outline. The curved part of each mark follows the same corner radius
+     * as [recomputeDimPath]'s hole, so the mark sits exactly on the visible
+     * square's edge rather than a sharp corner cutting across the rounded
+     * hole underneath.
+     */
+    private fun cornerMarksPath(rect: RectF): Path {
+        val r = cornerRadiusFor(rect)
+        val armLength = (min(rect.width(), rect.height()) / 2f - r).coerceIn(0f, cornerMarkLength)
+        return Path().apply {
+            // Top-left
+            moveTo(rect.left, rect.top + r + armLength)
+            lineTo(rect.left, rect.top + r)
+            arcTo(RectF(rect.left, rect.top, rect.left + 2 * r, rect.top + 2 * r), 180f, 90f)
+            lineTo(rect.left + r + armLength, rect.top)
+            // Top-right
+            moveTo(rect.right - r - armLength, rect.top)
+            lineTo(rect.right - r, rect.top)
+            arcTo(RectF(rect.right - 2 * r, rect.top, rect.right, rect.top + 2 * r), 270f, 90f)
+            lineTo(rect.right, rect.top + r + armLength)
+            // Bottom-right
+            moveTo(rect.right, rect.bottom - r - armLength)
+            lineTo(rect.right, rect.bottom - r)
+            arcTo(RectF(rect.right - 2 * r, rect.bottom - 2 * r, rect.right, rect.bottom), 0f, 90f)
+            lineTo(rect.right - r - armLength, rect.bottom)
+            // Bottom-left
+            moveTo(rect.left + r + armLength, rect.bottom)
+            lineTo(rect.left + r, rect.bottom)
+            arcTo(RectF(rect.left, rect.bottom - 2 * r, rect.left + 2 * r, rect.bottom), 90f, 90f)
+            lineTo(rect.left, rect.bottom - r - armLength)
+        }
+    }
+
     private fun startIdleAnimationIfNeeded() {
         if (scanLineAnimator != null || defaultFrameRect.isEmpty) return
         scanLineVisible = focusAnimator == null
@@ -183,6 +221,16 @@ class ScanOverlayView(context: Context) : View(context) {
 
     /** Animates the guide square to [rect] (in this view's own coordinate space), then back. */
     fun showFocusBox(rect: RectF) {
+        // A degenerate/non-finite target would collapse currentFrameRect, and
+        // onDraw skips drawing everything (not just the guide square) when
+        // that rect is empty -- so reject it here rather than let the whole
+        // overlay vanish for one bad detection.
+        if (rect.isEmpty || !rect.left.isFinite() || !rect.top.isFinite() ||
+            !rect.right.isFinite() || !rect.bottom.isFinite()
+        ) {
+            return
+        }
+
         transitionGeneration++
         val generation = transitionGeneration
 
@@ -243,11 +291,22 @@ class ScanOverlayView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+
+        // currentFrameRect is only expected to be empty before the very
+        // first onSizeChanged (view not laid out yet). If it ever ends up
+        // empty/degenerate for any other reason -- e.g. a caller bypassing
+        // showFocusBox's own validation -- self-heal to the default centered
+        // guide box instead of blanking the whole overlay (dim scrim, frame,
+        // and scan line) for a frame that isn't a confirmed, valid detection.
+        if (currentFrameRect.isEmpty && !defaultFrameRect.isEmpty) {
+            currentFrameRect = RectF(defaultFrameRect)
+            framePaint.color = Color.WHITE
+            recomputeDimPath(currentFrameRect)
+        }
         if (currentFrameRect.isEmpty) return
 
         canvas.drawPath(dimPath, dimPaint)
-        val radius = cornerRadiusFor(currentFrameRect)
-        canvas.drawRoundRect(currentFrameRect, radius, radius, framePaint)
+        canvas.drawPath(cornerMarksPath(currentFrameRect), framePaint)
 
         if (scanLineVisible && !defaultFrameRect.isEmpty) {
             val y = defaultFrameRect.top + defaultFrameRect.height() * scanLineFraction

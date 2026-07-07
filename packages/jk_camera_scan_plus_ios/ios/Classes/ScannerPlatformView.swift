@@ -473,6 +473,15 @@ extension ScannerPlatformView: AVCaptureMetadataOutputObjectsDelegate {
       return
     }
     let bounds = transformed.bounds
+    // 1D/linear formats (Code128, EAN, PDF417, ...) yield thin, edge-hugging
+    // boxes that can transform to a degenerate rect; showFocusBox guards
+    // against this too, but skip the pointless dispatch when already known bad.
+    guard bounds.width > 0, bounds.height > 0,
+      bounds.origin.x.isFinite, bounds.origin.y.isFinite,
+      bounds.width.isFinite, bounds.height.isFinite
+    else {
+      return
+    }
     DispatchQueue.main.async { [weak self] in
       self?.overlayLayer.showFocusBox(bounds)
     }

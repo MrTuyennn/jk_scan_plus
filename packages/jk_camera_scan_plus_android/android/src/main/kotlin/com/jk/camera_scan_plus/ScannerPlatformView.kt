@@ -50,7 +50,16 @@ class ScannerPlatformView(
 ) : PlatformView, DefaultLifecycleObserver {
 
     private val container: FrameLayout = FrameLayout(context)
-    private val previewView: PreviewView = PreviewView(context)
+    private val previewView: PreviewView = PreviewView(context).apply {
+        // PERFORMANCE (the default) prefers a SurfaceView, which punches its
+        // own hole in the window and composites outside the normal View
+        // z-order -- inside a Flutter AndroidView this reliably ends up
+        // drawn *above* overlayView the moment the camera starts streaming
+        // real frames, even though overlayView is added after it here.
+        // COMPATIBLE forces a TextureView, a regular View that respects
+        // normal z-order/alpha compositing, so the overlay stays on top.
+        implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+    }
     private val overlayView: ScanOverlayView = ScanOverlayView(context)
 
     private var cameraProvider: ProcessCameraProvider? = null
@@ -369,6 +378,11 @@ class ScannerPlatformView(
             val previewTransform = previewView.outputTransform ?: return
             val rectF = RectF(box)
             CoordinateTransform(source, previewTransform).mapRect(rectF)
+            rectF.sort()
+            // 1D/linear formats (Code128, EAN, PDF417, ...) yield thin, edge-hugging
+            // boxes that can map to a degenerate rect; showFocusBox guards against
+            // this too, but skip the pointless post when we already know it's bad.
+            if (rectF.width() <= 0f || rectF.height() <= 0f) return
             overlayView.post { overlayView.showFocusBox(rectF) }
         } catch (_: Exception) {
             // Overlay is cosmetic only -- swallow and skip this frame's animation.
